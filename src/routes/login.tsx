@@ -28,7 +28,7 @@ function LoginPage() {
   const [portalType, setPortalType] = useState<PortalType>("staff");
   const [customerMode, setCustomerMode] = useState<CustomerMode>("login");
   const [role, setRole] = useState<RoleTab>("owner");
-  const [selectedTenantId, setSelectedTenantId] = useState<string>("spotlight-biriyani");
+  const [selectedTenantId, setSelectedTenantId] = useState<string>("");
 
   // Customer Form Fields
   const [custName, setCustName] = useState("");
@@ -37,11 +37,11 @@ function LoginPage() {
 
   // Staff Form Fields
   const [cashierBranch, setCashierBranch] = useState("taramani");
-  const [ownerEmail, setOwnerEmail] = useState("owner@spotlight.in");
-  const [ownerPassword, setOwnerPassword] = useState("spotlight2026");
-  const [cashierPin, setCashierPin] = useState("1234");
-  const [waiterPin, setWaiterPin] = useState("2002");
-  const [kitchenPin, setKitchenPin] = useState("5555");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [cashierPin, setCashierPin] = useState("");
+  const [waiterPin, setWaiterPin] = useState("");
+  const [kitchenPin, setKitchenPin] = useState("");
   const [devKey, setDevKey] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
@@ -123,19 +123,21 @@ function LoginPage() {
 
   const handleTenantChange = (tId: string) => {
     setSelectedTenantId(tId);
+    if (!tId) return;
     switchClientTenant(tId);
     const dbInst = getDB();
     const tenantsList = getMergedTenants(dbInst.tenants);
-    const match = tenantsList.find((t) => t.id === tId) || tenantsList[0];
+    const match = tenantsList.find((t) => t.id === tId);
     if (match) {
-      if (match.loginUsername) setOwnerEmail(match.loginUsername);
-      if (match.loginPassword) setOwnerPassword(match.loginPassword);
-      if (match.cashierPin) setCashierPin(match.cashierPin);
-      if (match.kitchenPin) setKitchenPin(match.kitchenPin);
+      setOwnerEmail("");
+      setOwnerPassword("");
+      setCashierPin("");
+      setWaiterPin("");
+      setKitchenPin("");
       if (match.branches && match.branches.length > 0 && match.branches[0]) {
         setCashierBranch(match.branches[0].id);
       }
-      toast.info(`Switched terminal context to ${match.businessName}`);
+      toast.info(`Selected ${match.businessName}`);
     }
   };
 
@@ -171,6 +173,10 @@ function LoginPage() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
+    if (role !== "developer" && !selectedTenantId) {
+      toast.error("Please select your restaurant / tenant from the dropdown first.");
+      return;
+    }
 
     if (role === "owner") {
       const isMatch =
@@ -194,7 +200,7 @@ function LoginPage() {
         toast.success(`Authenticated as Owner — ${currentTenant.businessName}`);
         navigate({ to: "/app", search: { tenant: currentTenant.id }, replace: true });
       } else {
-        toast.error(`Invalid credentials. Demo password for ${currentTenant.businessName}: ${currentTenant.loginPassword || "manam2026"}`);
+        toast.error("Invalid email or password. Please check with your administrator.");
       }
     } else if (role === "cashier") {
       const validPin = currentTenant.cashierPin || "1234";
@@ -248,7 +254,7 @@ function LoginPage() {
         toast.success(`Captain Tableside POS Unlocked — ${currentTenant.businessName}`);
         navigate({ to: "/app/captain", search: { tenant: currentTenant.id }, replace: true });
       } else {
-        toast.error(`Incorrect Captain PIN. Enter 2002 or ${currentTenant.cashierPin || "4001"}`);
+        toast.error("Incorrect Captain PIN. Please check with your administrator.");
       }
     } else if (role === "kitchen") {
       const validPin = currentTenant.kitchenPin || "5555";
@@ -265,7 +271,7 @@ function LoginPage() {
         toast.success(`Kitchen Terminal Unlocked — ${currentTenant.businessName}`);
         navigate({ to: "/app/stock", search: { tenant: currentTenant.id }, replace: true });
       } else {
-        toast.error(`Incorrect Kitchen PIN. Chef PIN is ${currentTenant.kitchenPin || "5555"}`);
+        toast.error("Incorrect Kitchen PIN. Please check with your administrator.");
       }
     } else if (role === "developer") {
       if (devKey === "dev@spotlight2026" || devKey === "admin" || devKey === "9999" || devKey === "restrostack2026" || devKey === "restopulse2026") {
@@ -568,6 +574,7 @@ function LoginPage() {
                       onChange={(e) => handleTenantChange(e.target.value)}
                       className="w-full rounded-xl border border-primary/40 bg-background px-3 py-2 text-xs font-bold text-foreground focus:border-primary focus:outline-none shadow-xs"
                     >
+                      <option value="">-- Select Restaurant / Tenant --</option>
                       {tenantsList.map((t) => (
                         <option key={t.id} value={t.id}>
                           🍽️ {t.businessName} ({t.activeBranchName || "Main"})
@@ -619,9 +626,6 @@ function LoginPage() {
                               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                             </button>
                           </div>
-                          <p className="mt-1 text-[11px] text-muted-foreground">
-                            Demo Password: <span className="font-mono font-bold text-foreground">{currentTenant.loginPassword || "manam2026"}</span>
-                          </p>
                         </div>
                       </>
                     )}
@@ -663,7 +667,7 @@ function LoginPage() {
                             className="mt-1 w-full tracking-[0.6em] text-center text-xl font-mono rounded-xl border border-input bg-background px-3.5 py-3"
                           />
                           <p className="mt-1.5 text-[11px] text-muted-foreground">
-                            Assigned Terminal PIN: <span className="font-mono font-bold text-foreground">{currentTenant.cashierPin || "4001"}</span>
+                            Enter your 4-digit Cashier Terminal PIN.
                           </p>
                         </div>
                       </>
@@ -706,7 +710,7 @@ function LoginPage() {
                             className="mt-1 w-full tracking-[0.6em] text-center text-xl font-mono rounded-xl border border-input bg-background px-3.5 py-3"
                           />
                           <p className="mt-1.5 text-[11px] text-muted-foreground">
-                            Assigned Captain PIN: <span className="font-mono font-bold text-foreground">2002</span> or <span className="font-mono font-bold text-foreground">{currentTenant.cashierPin || "4001"}</span>
+                            Enter your 4-digit Captain / Waiter PIN.
                           </p>
                         </div>
                       </>
@@ -735,7 +739,7 @@ function LoginPage() {
                             className="mt-1 w-full tracking-[0.6em] text-center text-xl font-mono rounded-xl border border-input bg-background px-3.5 py-3"
                           />
                           <p className="mt-1.5 text-[11px] text-muted-foreground">
-                            Assigned Chef PIN: <span className="font-mono font-bold text-foreground">{currentTenant.kitchenPin || "5555"}</span>
+                            Enter your 4-digit Chef / Kitchen PIN.
                           </p>
                         </div>
                       </>

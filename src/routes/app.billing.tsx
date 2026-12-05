@@ -2015,22 +2015,6 @@ function Billing() {
               </div>
             </div>
 
-            {/* Keyboard POS Mode Guide Banner (Visible on Laptop, PC & Physical Keyboard Tablets) */}
-            <div className="hidden md:flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-muted/40 border border-border/50 text-[11px] text-muted-foreground shadow-2xs">
-              <span className="font-bold flex items-center gap-1.5 text-foreground shrink-0">
-                <span>⌨️</span> <span className="hidden sm:inline">Keyboard POS:</span>
-              </span>
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar font-mono text-[10px] text-muted-foreground">
-                <span className="rounded bg-card border border-border/70 px-1.5 py-0.5 text-foreground font-semibold">↑↓←→ Move</span>
-                <span className="rounded bg-primary text-white font-bold px-1.5 py-0.5">Enter Add</span>
-                <span className="rounded bg-card border border-border/70 px-1.5 py-0.5 text-foreground font-semibold">+ / - Qty</span>
-                <span className="rounded bg-card border border-border/70 px-1.5 py-0.5 text-foreground font-semibold hidden md:inline">[ ] Category</span>
-                <span className="rounded bg-amber-600 text-white font-bold px-1.5 py-0.5">F2 Print (Cash)</span>
-                <span className="rounded bg-card border border-border/70 px-1.5 py-0.5 text-foreground font-semibold hidden lg:inline">F3 Pay</span>
-                <span className="rounded bg-card border border-border/70 px-1.5 py-0.5 text-foreground font-semibold hidden lg:inline">F4 Order</span>
-              </div>
-            </div>
-
             {/* Dishes Grid: Adaptive Sizing for Small vs Large Categories */}
             {(() => {
               const isSmallCategory = cat !== "all" && items.length <= 6 && !dishSearch;
