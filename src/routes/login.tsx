@@ -602,6 +602,8 @@ function LoginPage() {
                           <input
                             type="email"
                             required
+                            autoComplete="off"
+                            placeholder="owner@restaurant.in"
                             value={ownerEmail}
                             onChange={(e) => setOwnerEmail(e.target.value)}
                             className="mt-1 w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm"
@@ -613,6 +615,7 @@ function LoginPage() {
                             <input
                               type={showPassword ? "text" : "password"}
                               required
+                              autoComplete="new-password"
                               placeholder="••••••••"
                               value={ownerPassword}
                               onChange={(e) => setOwnerPassword(e.target.value)}
@@ -662,6 +665,7 @@ function LoginPage() {
                             maxLength={6}
                             required
                             placeholder="••••"
+                            autoComplete="new-password"
                             value={cashierPin}
                             onChange={(e) => setCashierPin(e.target.value)}
                             className="mt-1 w-full tracking-[0.6em] text-center text-xl font-mono rounded-xl border border-input bg-background px-3.5 py-3"
