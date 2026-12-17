@@ -2867,6 +2867,9 @@ function Billing() {
                             merged.push({ ...tl });
                           }
                         }
+                        if (selectedTableId) {
+                          setTableOrder(selectedTableId, merged, quickPhone || undefined, orderNote || undefined);
+                        }
                         return merged;
                       });
                       vacateTable(t.id);
