@@ -1872,8 +1872,8 @@ function Billing() {
           </button>
         </div>
 
-        {/* Center: Quick Dish Search Input (Placed directly between + Custom Item & Sound) */}
-        <div className="flex-1 max-w-xs sm:max-w-sm md:max-w-md mx-2 relative min-w-[140px]">
+        {/* Center: Quick Dish Search Input (Full width on mobile, centered on desktop) */}
+        <div className="order-last sm:order-none w-full sm:w-auto sm:flex-1 sm:max-w-sm md:max-w-md sm:mx-2 relative min-w-0">
           <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground pointer-events-none" />
           <input
             ref={dishSearchInputRef}
@@ -2020,7 +2020,7 @@ function Billing() {
           <div className="mt-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               {/* Top Ribbon Categories (Horizontal Scroll Strip) */}
-              <div className="flex-1 min-w-[280px] overflow-hidden">
+              <div className="flex-1 min-w-0 w-full overflow-hidden">
                 <div className="flex gap-1.5 overflow-x-auto pb-1.5 no-scrollbar max-w-full">
                   {allCategories.map((c) => {
                     const count = categoryItemCounts[c.id] || 0;
