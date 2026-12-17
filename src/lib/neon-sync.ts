@@ -6,7 +6,7 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
-import { getDB, setDB, DB, Sale, Item, sanitizeAndDeduplicateItems, getActiveTenant, TenantConfig, DEFAULT_TENANTS } from "./pos-store";
+import { getDB, setDB, DB, Sale, Item, sanitizeAndDeduplicateItems, getActiveTenant, TenantConfig, DEFAULT_TENANTS, TableSession } from "./pos-store";
 
 const NEON_SQL_ENDPOINT = (typeof process !== "undefined" && process.env?.NEON_SQL_ENDPOINT)
   ? process.env.NEON_SQL_ENDPOINT
@@ -388,6 +388,85 @@ export async function pullTenantsFromCloud(): Promise<{ tenants: TenantConfig[];
 }
 
 /**
+ * Push Today's Deg Capacity & Split for a tenant to Neon Cloud PostgreSQL
+ */
+export async function pushDegCapacityToCloud(
+  tenantId: string,
+  dailyBatchCapacity: Record<string, number>,
+  batchSplit: Record<string, any>,
+): Promise<boolean> {
+  if (typeof window !== "undefined" && !navigator.onLine) return false;
+  try {
+    const payload = JSON.stringify({ dailyBatchCapacity, batchSplit });
+    return await pushPlatformConfigToCloud(`deg_capacity_${tenantId}`, payload);
+  } catch (err) {
+    console.warn("Failed to push deg capacity to Neon:", err);
+    return false;
+  }
+}
+
+/**
+ * Pull Today's Deg Capacity & Split for a tenant from Neon Cloud PostgreSQL
+ */
+export async function pullDegCapacityFromCloud(
+  tenantId: string,
+): Promise<{ dailyBatchCapacity?: Record<string, number>; batchSplit?: Record<string, any> } | null> {
+  if (typeof window !== "undefined" && !navigator.onLine) return null;
+  try {
+    const safeKey = `deg_capacity_${tenantId}`.replace(/'/g, "''");
+    const res = await executeNeonQuery({
+      data: {
+        query: `SELECT "value" FROM "PlatformConfig" WHERE "key" = '${safeKey}' LIMIT 1;`,
+      },
+    });
+    if (res && Array.isArray(res.rows) && res.rows.length > 0 && res.rows[0].value) {
+      return JSON.parse(res.rows[0].value);
+    }
+    return null;
+  } catch (err) {
+    console.warn("Failed to pull deg capacity from Neon:", err);
+    return null;
+  }
+}
+
+/**
+ * Push Dine-in Tables state for a tenant to Neon Cloud PostgreSQL
+ */
+export async function pushTablesToCloud(tenantId: string, tables: TableSession[]): Promise<boolean> {
+  if (typeof window !== "undefined" && !navigator.onLine) return false;
+  try {
+    const payload = JSON.stringify(tables);
+    return await pushPlatformConfigToCloud(`tables_${tenantId}`, payload);
+  } catch (err) {
+    console.warn("Failed to push tables to Neon:", err);
+    return false;
+  }
+}
+
+/**
+ * Pull Dine-in Tables state for a tenant from Neon Cloud PostgreSQL
+ */
+export async function pullTablesFromCloud(tenantId: string): Promise<TableSession[] | null> {
+  if (typeof window !== "undefined" && !navigator.onLine) return null;
+  try {
+    const safeKey = `tables_${tenantId}`.replace(/'/g, "''");
+    const res = await executeNeonQuery({
+      data: {
+        query: `SELECT "value" FROM "PlatformConfig" WHERE "key" = '${safeKey}' LIMIT 1;`,
+      },
+    });
+    if (res && Array.isArray(res.rows) && res.rows.length > 0 && res.rows[0].value) {
+      const parsed = JSON.parse(res.rows[0].value);
+      return Array.isArray(parsed) ? parsed : null;
+    }
+    return null;
+  } catch (err) {
+    console.warn("Failed to pull tables from Neon:", err);
+    return null;
+  }
+}
+
+/**
  * Complete two-way sync:
  * 1. Pulls global restaurant tenant configurations and feature entitlements from Neon Cloud
  * 2. Cleans duplicate dishes and pulls dishes from Neon Cloud
@@ -496,6 +575,34 @@ export async function performFullSync(): Promise<{
     // 3. Batch push any local sales up to Neon Cloud that are missing from cloud
     const currentDB = getDB();
     const pushRes = await pushSalesToCloud(currentDB.sales || []);
+
+    // 4. Sync Today's Deg Capacity & Dine-in Tables for active tenant
+    const activeTenant = getActiveTenant(currentDB);
+    const [cloudDeg, cloudTables] = await Promise.all([
+      pullDegCapacityFromCloud(activeTenant.id),
+      pullTablesFromCloud(activeTenant.id),
+    ]);
+    if (cloudDeg || cloudTables) {
+      setDB((draft) => {
+        if (cloudDeg) {
+          if (cloudDeg.dailyBatchCapacity) {
+            draft.settings.dailyBatchCapacity = {
+              ...(draft.settings.dailyBatchCapacity || {}),
+              ...cloudDeg.dailyBatchCapacity,
+            };
+          }
+          if (cloudDeg.batchSplit) {
+            draft.settings.batchSplit = {
+              ...(draft.settings.batchSplit || {}),
+              ...cloudDeg.batchSplit,
+            };
+          }
+        }
+        if (cloudTables && cloudTables.length > 0) {
+          draft.tables = cloudTables;
+        }
+      });
+    }
 
     return {
       success: true,

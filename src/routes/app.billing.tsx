@@ -97,7 +97,7 @@ import {
   type KdsOrder,
   type ShiftDayClose,
 } from "@/lib/pos-store";
-import { pushSalesToCloud } from "@/lib/neon-sync";
+import { pushSalesToCloud, pushDegCapacityToCloud, pullDegCapacityFromCloud, pushTablesToCloud, pullTablesFromCloud } from "@/lib/neon-sync";
 import { TenantBrandLogo } from "@/components/brand/BrandLogos";
 
 function renderCategoryIcon(catId: string, className = "size-3.5") {
@@ -907,6 +907,33 @@ function Billing() {
         }
       }
     }
+
+    // Pull Deg Capacity & Dine-in Tables from Neon Cloud once on mount
+    const tId = getActiveTenant(getDB()).id;
+    Promise.all([pullDegCapacityFromCloud(tId), pullTablesFromCloud(tId)])
+      .then(([cloudDeg, cloudTables]) => {
+        if (!cloudDeg && !cloudTables) return;
+        setDB((d) => {
+          if (cloudDeg) {
+            if (cloudDeg.dailyBatchCapacity) {
+              d.settings.dailyBatchCapacity = {
+                ...(d.settings.dailyBatchCapacity || {}),
+                ...cloudDeg.dailyBatchCapacity,
+              };
+            }
+            if (cloudDeg.batchSplit) {
+              d.settings.batchSplit = {
+                ...(d.settings.batchSplit || {}),
+                ...cloudDeg.batchSplit,
+              };
+            }
+          }
+          if (cloudTables && cloudTables.length > 0) {
+            d.tables = cloudTables;
+          }
+        });
+      })
+      .catch((err) => console.warn("Background Deg/Tables pull:", err));
   }, []); // Run strictly ONCE on mount — never on db/table mutations to avoid scroll-fighting/shaking!
 
   // If Tables/Dine-In Floor module is disabled in Developer Console, auto-clear table state
@@ -976,6 +1003,12 @@ function Billing() {
     setSalesTick((t) => t + 1);
     setEditBatchModalOpen(false);
     toast.success(`Updated today's Deg: ${totalVal} plates (${finalChicken} Chicken, ${finalSecondary} ${isSpotlight ? "Beef" : "Mutton"})!`);
+    const latestDb = getDB();
+    pushDegCapacityToCloud(
+      activeTenant.id,
+      latestDb.settings.dailyBatchCapacity || {},
+      latestDb.settings.batchSplit || {},
+    ).catch((err) => console.warn("Background Deg capacity push:", err));
   };
 
   // Today's Token number counter (strictly synchronized with today's branch sales)
@@ -1388,6 +1421,9 @@ function Billing() {
       if (selectedTableId) {
         vacateTable(selectedTableId);
         setSelectedTableId(null);
+        pushTablesToCloud(activeTenant.id, getDB().tables || []).catch((err) =>
+          console.warn("Background tables push:", err),
+        );
       }
 
       playChime("cash", soundStyle);
