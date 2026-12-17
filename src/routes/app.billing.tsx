@@ -97,7 +97,7 @@ import {
   type KdsOrder,
   type ShiftDayClose,
 } from "@/lib/pos-store";
-import { pushSalesToCloud, pushDegCapacityToCloud, pullDegCapacityFromCloud, pushTablesToCloud, pullTablesFromCloud } from "@/lib/neon-sync";
+import { pushSalesToCloud, pushDegCapacityToCloud, pullDegCapacityFromCloud, pushTablesToCloud, pullTablesFromCloud, pushKdsOrdersToCloud, pullKdsOrdersFromCloud } from "@/lib/neon-sync";
 import { TenantBrandLogo } from "@/components/brand/BrandLogos";
 
 function renderCategoryIcon(catId: string, className = "size-3.5") {
@@ -491,6 +491,9 @@ function Billing() {
   const [historyChannelFilter, setHistoryChannelFilter] = useState<"all" | ChannelId>("all");
   const [quickPhone, setQuickPhone] = useState("");
   const [mobileTab, setMobileTab] = useState<"menu" | "cart">("menu");
+  const [splitModalOpen, setSplitModalOpen] = useState(false);
+  const [splitCount, setSplitCount] = useState(2);
+  const [mergeModalOpen, setMergeModalOpen] = useState(false);
 
   // Keyboard-first POS Engine & Dish Quick Filter State
   const [focusedIndex, setFocusedIndex] = useState(0);
@@ -908,11 +911,11 @@ function Billing() {
       }
     }
 
-    // Pull Deg Capacity & Dine-in Tables from Neon Cloud once on mount
+    // Pull Deg Capacity, Dine-in Tables & KDS Orders from Neon Cloud once on mount
     const tId = getActiveTenant(getDB()).id;
-    Promise.all([pullDegCapacityFromCloud(tId), pullTablesFromCloud(tId)])
-      .then(([cloudDeg, cloudTables]) => {
-        if (!cloudDeg && !cloudTables) return;
+    Promise.all([pullDegCapacityFromCloud(tId), pullTablesFromCloud(tId), pullKdsOrdersFromCloud(tId)])
+      .then(([cloudDeg, cloudTables, cloudKds]) => {
+        if (!cloudDeg && !cloudTables && !cloudKds) return;
         setDB((d) => {
           if (cloudDeg) {
             if (cloudDeg.dailyBatchCapacity) {
@@ -931,9 +934,12 @@ function Billing() {
           if (cloudTables && cloudTables.length > 0) {
             d.tables = cloudTables;
           }
+          if (cloudKds && cloudKds.length > 0) {
+            d.kdsOrders = cloudKds;
+          }
         });
       })
-      .catch((err) => console.warn("Background Deg/Tables pull:", err));
+      .catch((err) => console.warn("Background Deg/Tables/KDS pull:", err));
   }, []); // Run strictly ONCE on mount — never on db/table mutations to avoid scroll-fighting/shaking!
 
   // If Tables/Dine-In Floor module is disabled in Developer Console, auto-clear table state
@@ -1416,6 +1422,9 @@ function Billing() {
       if (selectedTableId) kdsItem.tableId = selectedTableId;
       if (note) kdsItem.notes = note;
       addKdsOrder(kdsItem);
+      pushKdsOrdersToCloud(activeTenant.id, getDB().kdsOrders || []).catch((err) =>
+        console.warn("Background KDS push:", err),
+      );
 
       // If billing a dine-in table, vacate table upon settlement
       if (selectedTableId) {
@@ -2292,12 +2301,34 @@ function Billing() {
             <div className="mt-4">
               <div className="flex items-center justify-between text-xs font-bold uppercase text-muted-foreground pb-1 border-b border-border/50">
                 <span>Selected Dishes ({lines.reduce((a, b) => a + b.qty, 0)})</span>
+              <div className="flex items-center gap-2">
+                {lines.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSplitModalOpen(true)}
+                    className="text-[11px] font-bold text-primary hover:underline"
+                    title="Split bill equally among guests"
+                  >
+                    Split Bill
+                  </button>
+                )}
+                {selectedTableId && (
+                  <button
+                    type="button"
+                    onClick={() => setMergeModalOpen(true)}
+                    className="text-[11px] font-bold text-amber-600 hover:underline"
+                    title="Merge another occupied table into this bill"
+                  >
+                    Merge Table
+                  </button>
+                )}
                 <button
                   onClick={() => setLines([])}
                   className="text-[11px] text-destructive hover:underline"
                 >
                   Clear all
                 </button>
+              </div>
               </div>
               <ul className="max-h-[36vh] divide-y divide-border/60 overflow-y-auto pr-1">
                 {lines.map((l) => (
@@ -2754,6 +2785,109 @@ function Billing() {
               <span className="rounded-xl bg-white text-primary px-3 py-1 text-xs font-black shadow-xs">Pay &gt;</span>
             </div>
           </button>
+        </div>
+      )}
+
+      {/* Split Bill Modal */}
+      {splitModalOpen && preview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="surface-card w-full max-w-sm p-5 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Split Bill Equally</h3>
+              <button type="button" onClick={() => setSplitModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="rounded-xl bg-muted/40 p-3 text-center">
+              <p className="text-xs text-muted-foreground">Total Bill Amount</p>
+              <p className="text-2xl font-display font-black text-foreground">{inr(preview.net)}</p>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1.5">Number of Guests / Splits</label>
+              <div className="grid grid-cols-4 gap-2">
+                {[2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setSplitCount(n)}
+                    className={`rounded-xl border py-2 text-sm font-bold transition-all ${
+                      splitCount === n ? "border-primary bg-primary text-white" : "border-border bg-card text-foreground"
+                    }`}
+                  >
+                    {n}x
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-center">
+              <p className="text-xs font-semibold text-primary">Each Guest Pays</p>
+              <p className="text-2xl font-display font-black text-primary">{inr(Math.ceil(preview.net / splitCount))}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                toast.success(`Split into ${splitCount} × ${inr(Math.ceil(preview.net / splitCount))}! Saving & printing bill.`);
+                setSplitModalOpen(false);
+                saveOrUpdate(payment);
+              }}
+              className="w-full rounded-xl bg-gradient-ember py-2.5 text-sm font-bold text-white shadow-ember"
+            >
+              Confirm Split &amp; Print Bill
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Merge Table Modal */}
+      {mergeModalOpen && selectedTableId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="surface-card w-full max-w-sm p-5 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Merge Table into {selectedTableId}</h3>
+              <button type="button" onClick={() => setMergeModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">Select an occupied table to combine its items into Table {selectedTableId}:</p>
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {(db.tables || DEFAULT_TABLES)
+                .filter((t) => t.id !== selectedTableId && t.status === "occupied" && t.lines && t.lines.length > 0)
+                .map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setLines((prev) => {
+                        const merged = [...prev];
+                        for (const tl of t.lines || []) {
+                          const existing = merged.find((m) => m.itemId === tl.itemId);
+                          if (existing) {
+                            existing.qty += tl.qty;
+                          } else {
+                            merged.push({ ...tl });
+                          }
+                        }
+                        return merged;
+                      });
+                      vacateTable(t.id);
+                      pushTablesToCloud(activeTenant.id, getDB().tables || []).catch(() => {});
+                      setMergeModalOpen(false);
+                      toast.success(`Merged Table ${t.id} into Table ${selectedTableId}!`);
+                    }}
+                    className="w-full flex items-center justify-between rounded-xl border border-border bg-card p-3 text-left hover:border-primary transition-all"
+                  >
+                    <div>
+                      <p className="text-sm font-bold">{t.name} ({t.id})</p>
+                      <p className="text-[11px] text-muted-foreground">{t.lines?.length || 0} items</p>
+                    </div>
+                    <span className="text-xs font-bold text-primary">Merge →</span>
+                  </button>
+                ))}
+              {(db.tables || DEFAULT_TABLES).filter((t) => t.id !== selectedTableId && t.status === "occupied" && t.lines && t.lines.length > 0).length === 0 && (
+                <p className="text-xs text-muted-foreground text-center py-4">No other occupied tables to merge.</p>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

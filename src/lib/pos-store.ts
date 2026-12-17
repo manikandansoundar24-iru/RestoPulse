@@ -214,6 +214,8 @@ export type TenantConfig = {
   loginPassword?: string | undefined;
   cashierPin?: string | undefined;
   kitchenPin?: string | undefined;
+  licenseType?: "subscription" | "one_time" | undefined;
+  licenseNote?: string | undefined;
   branches?: Branch[] | undefined;
   items?: Item[] | undefined;
   stock?: StockItem[] | undefined;

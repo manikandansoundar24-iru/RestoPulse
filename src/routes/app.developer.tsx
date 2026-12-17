@@ -1707,6 +1707,44 @@ export function DeveloperSuperAdminPage() {
                 )}
               </div>
 
+              {/* License / Billing Model (Subscription vs One-Time Sale) */}
+              <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+                  License &amp; Billing Model
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditTenant({ ...editTenant, licenseType: "subscription" })}
+                    className={`rounded-lg border px-2.5 py-2 text-xs font-bold transition-all ${
+                      (editTenant.licenseType || "subscription") === "subscription"
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-card text-muted-foreground"
+                    }`}
+                  >
+                    🔄 Annual Subscription
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditTenant({ ...editTenant, licenseType: "one_time" })}
+                    className={`rounded-lg border px-2.5 py-2 text-xs font-bold transition-all ${
+                      editTenant.licenseType === "one_time"
+                        ? "border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                        : "border-border bg-card text-muted-foreground"
+                    }`}
+                  >
+                    💎 One-Time Sale (Frozen)
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  placeholder={editTenant.licenseType === "one_time" ? "e.g. One-time ₹20k · Frozen v1.0 · No auto-updates" : "e.g. ₹7,000/yr · Cloud updates & support included"}
+                  value={editTenant.licenseNote || ""}
+                  onChange={(e) => setEditTenant({ ...editTenant, licenseNote: e.target.value })}
+                  className="w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
+                />
+              </div>
+
               <button
                 type="submit"
                 className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 font-bold text-white shadow-md hover:bg-primary/90 transition-all active:scale-98"

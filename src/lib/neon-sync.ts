@@ -6,7 +6,7 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
-import { getDB, setDB, DB, Sale, Item, sanitizeAndDeduplicateItems, getActiveTenant, TenantConfig, DEFAULT_TENANTS, TableSession } from "./pos-store";
+import { getDB, setDB, DB, Sale, Item, sanitizeAndDeduplicateItems, getActiveTenant, TenantConfig, DEFAULT_TENANTS, TableSession, KdsOrder, StockItem, StockMove } from "./pos-store";
 
 const NEON_SQL_ENDPOINT = (typeof process !== "undefined" && process.env?.NEON_SQL_ENDPOINT)
   ? process.env.NEON_SQL_ENDPOINT
@@ -467,6 +467,85 @@ export async function pullTablesFromCloud(tenantId: string): Promise<TableSessio
 }
 
 /**
+ * Push KDS Orders for a tenant to Neon Cloud PostgreSQL
+ */
+export async function pushKdsOrdersToCloud(tenantId: string, kdsOrders: KdsOrder[]): Promise<boolean> {
+  if (typeof window !== "undefined" && !navigator.onLine) return false;
+  try {
+    const payload = JSON.stringify(kdsOrders.slice(0, 100));
+    return await pushPlatformConfigToCloud(`kds_${tenantId}`, payload);
+  } catch (err) {
+    console.warn("Failed to push KDS orders to Neon:", err);
+    return false;
+  }
+}
+
+/**
+ * Pull KDS Orders for a tenant from Neon Cloud PostgreSQL
+ */
+export async function pullKdsOrdersFromCloud(tenantId: string): Promise<KdsOrder[] | null> {
+  if (typeof window !== "undefined" && !navigator.onLine) return null;
+  try {
+    const safeKey = `kds_${tenantId}`.replace(/'/g, "''");
+    const res = await executeNeonQuery({
+      data: {
+        query: `SELECT "value" FROM "PlatformConfig" WHERE "key" = '${safeKey}' LIMIT 1;`,
+      },
+    });
+    if (res && Array.isArray(res.rows) && res.rows.length > 0 && res.rows[0].value) {
+      const parsed = JSON.parse(res.rows[0].value);
+      return Array.isArray(parsed) ? parsed : null;
+    }
+    return null;
+  } catch (err) {
+    console.warn("Failed to pull KDS orders from Neon:", err);
+    return null;
+  }
+}
+
+/**
+ * Push Stock & Inventory Moves for a tenant to Neon Cloud PostgreSQL
+ */
+export async function pushStockToCloud(
+  tenantId: string,
+  stock: StockItem[],
+  moves: StockMove[],
+): Promise<boolean> {
+  if (typeof window !== "undefined" && !navigator.onLine) return false;
+  try {
+    const payload = JSON.stringify({ stock, moves: moves.slice(-150) });
+    return await pushPlatformConfigToCloud(`stock_${tenantId}`, payload);
+  } catch (err) {
+    console.warn("Failed to push stock to Neon:", err);
+    return false;
+  }
+}
+
+/**
+ * Pull Stock & Inventory Moves for a tenant from Neon Cloud PostgreSQL
+ */
+export async function pullStockFromCloud(
+  tenantId: string,
+): Promise<{ stock?: StockItem[]; moves?: StockMove[] } | null> {
+  if (typeof window !== "undefined" && !navigator.onLine) return null;
+  try {
+    const safeKey = `stock_${tenantId}`.replace(/'/g, "''");
+    const res = await executeNeonQuery({
+      data: {
+        query: `SELECT "value" FROM "PlatformConfig" WHERE "key" = '${safeKey}' LIMIT 1;`,
+      },
+    });
+    if (res && Array.isArray(res.rows) && res.rows.length > 0 && res.rows[0].value) {
+      return JSON.parse(res.rows[0].value);
+    }
+    return null;
+  } catch (err) {
+    console.warn("Failed to pull stock from Neon:", err);
+    return null;
+  }
+}
+
+/**
  * Complete two-way sync:
  * 1. Pulls global restaurant tenant configurations and feature entitlements from Neon Cloud
  * 2. Cleans duplicate dishes and pulls dishes from Neon Cloud
@@ -576,13 +655,15 @@ export async function performFullSync(): Promise<{
     const currentDB = getDB();
     const pushRes = await pushSalesToCloud(currentDB.sales || []);
 
-    // 4. Sync Today's Deg Capacity & Dine-in Tables for active tenant
+    // 4. Sync Today's Deg Capacity, Dine-in Tables, KDS Orders & Stock for active tenant
     const activeTenant = getActiveTenant(currentDB);
-    const [cloudDeg, cloudTables] = await Promise.all([
+    const [cloudDeg, cloudTables, cloudKds, cloudStock] = await Promise.all([
       pullDegCapacityFromCloud(activeTenant.id),
       pullTablesFromCloud(activeTenant.id),
+      pullKdsOrdersFromCloud(activeTenant.id),
+      pullStockFromCloud(activeTenant.id),
     ]);
-    if (cloudDeg || cloudTables) {
+    if (cloudDeg || cloudTables || cloudKds || cloudStock) {
       setDB((draft) => {
         if (cloudDeg) {
           if (cloudDeg.dailyBatchCapacity) {
@@ -600,6 +681,17 @@ export async function performFullSync(): Promise<{
         }
         if (cloudTables && cloudTables.length > 0) {
           draft.tables = cloudTables;
+        }
+        if (cloudKds && cloudKds.length > 0) {
+          draft.kdsOrders = cloudKds;
+        }
+        if (cloudStock) {
+          if (Array.isArray(cloudStock.stock) && cloudStock.stock.length > 0) {
+            draft.stock = cloudStock.stock;
+          }
+          if (Array.isArray(cloudStock.moves) && cloudStock.moves.length > 0) {
+            draft.moves = cloudStock.moves;
+          }
         }
       });
     }
