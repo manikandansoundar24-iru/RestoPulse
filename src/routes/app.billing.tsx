@@ -377,13 +377,6 @@ const DishCard = memo(function DishCard({
               : "hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-card"
       }`}
     >
-      {/* Keyboard Shortcut Focus Badge (Hidden on mobile touch screens) */}
-      {isFocused && (
-        <span className="hidden md:flex absolute top-1 right-1 sm:top-1.5 sm:right-1.5 rounded bg-primary text-white text-[9px] font-mono font-black px-1.5 py-0.5 shadow-xs items-center gap-1 z-10 animate-in fade-in">
-          <span>⏎ ADD</span>
-          <span className="opacity-80">+/-</span>
-        </span>
-      )}
       <div
         className={`flex-1 flex flex-col justify-between ${isSoldOut ? "cursor-not-allowed" : "cursor-pointer"}`}
         onClick={() => {
