@@ -1,5 +1,5 @@
 # RestoPulse — Master Documentation Index & Curriculum Guide
-**Last Updated:** November 2026 | **Version:** 4.0.0 Multi-Tenant Production Release  
+**Last Updated:** December 2026 | **Version:** 4.2.0 Multi-Tenant Production Release  
 **Live Production URL:** `https://restopulse.restopulse-cloud.workers.dev`
 
 Welcome to the definitive documentation index for **RestoPulse** (Multi-Tenant Cloud Restaurant ERP & Counter POS Platform). 
@@ -11,6 +11,7 @@ Use this guide to know **which document to read**, **what to explain to whom**, 
 
 | Your Goal / Who You Are Talking To | Document to Use | Location |
 | :--- | :--- | :--- |
+| **⭐ LATEST Complete Dec 2026 Update Guide (Neon Sync, Split/Merge Tables, PWABuilder APK/MSIX, AnnamPOS Battlecard & One-Time Sale SOP)** | `RESTOPULSE_2026_UPDATED_MASTER_GUIDE.pdf` | `docs/RESTOPULSE_2026_UPDATED_MASTER_GUIDE.pdf` |
 | **Complete Operational Handbook for Restaurant Owners, Cashiers & Chefs** | `RESTOPULSE_FULL_OPERATIONS_MANUAL.md` | `docs/RESTOPULSE_FULL_OPERATIONS_MANUAL.md` |
 | **System Architecture Diagrams, Multi-Tenant Design & Business Economics** | `RESTOPULSE_MULTI_TENANT_MASTER_GUIDE.md` | `docs/RESTOPULSE_MULTI_TENANT_MASTER_GUIDE.md` |
 | **Explain Code Architecture Line-by-Line to a Developer or Technical Lead** | `CODE_WALKTHROUGH_LINE_BY_LINE.md` | `docs/CODE_WALKTHROUGH_LINE_BY_LINE.md` |
