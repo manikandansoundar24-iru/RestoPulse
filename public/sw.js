@@ -1,9 +1,6 @@
 // RestoPulse Offline-First Service Worker
-const CACHE_NAME = "restopulse-cache-v4";
+const CACHE_NAME = "restopulse-cache-v5";
 const STATIC_ASSETS = [
-  "/",
-  "/app",
-  "/app/billing",
   "/login",
   "/manifest.json",
   "/favicon.svg",
@@ -12,21 +9,24 @@ const STATIC_ASSETS = [
   "/icon-512.png"
 ];
 
-// Install: Cache core application shell and skip waiting immediately
+// Install: Cache core application shell safely and skip waiting immediately
 self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)))
+    )
+  );
   self.skipWaiting();
 });
 
-// Activate: Delete ALL legacy caches immediately and claim clients
+// Activate: Delete legacy caches (keep current CACHE_NAME) and claim clients
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((k) => caches.delete(k))
-      );
-    })
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 // Fetch: Network-First Strategy
@@ -51,9 +51,14 @@ self.addEventListener("fetch", (event) => {
         }
         return networkResponse;
       })
-      .catch(() => {
+      .catch(async () => {
         // Only return cached copy if the network is completely down (Offline mode)
-        return caches.match(event.request);
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (event.request.mode === "navigate") {
+          return caches.match("/login");
+        }
+        return Response.error();
       })
   );
 });

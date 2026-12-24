@@ -6,9 +6,13 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
+  "dir": "ltr",
+  "lang": "en",
   "background_color": "#09090b",
   "theme_color": "#ea580c",
   "description": "Fast Cloud POS Terminal and Multi-Branch Kitchen Operating System",
+  "categories": ["business", "food", "productivity"],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/icon-192.png",
