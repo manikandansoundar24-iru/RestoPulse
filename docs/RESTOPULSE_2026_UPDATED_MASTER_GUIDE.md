@@ -63,23 +63,23 @@ Every critical business dataset is stored in **Neon PostgreSQL** with multi-tena
 
 RestoPulse includes a production PWA (`manifest.json` + offline-first Service Worker `sw.js`). Using Microsoft's free **PWABuilder**, you can generate native installers with zero code changes:
 
-### Step-by-Step: Generate Android `.apk`
-1. Open **[https://www.pwabuilder.com/](https://www.pwabuilder.com/)** in Chrome.
+### Step-by-Step: Generate Signed Android `.apk`
+1. Open **[https://www.pwabuilder.com/](https://www.pwabuilder.com/)** in Chrome (do not click Chrome's "Install app" on pwabuilder.com itself).
 2. Enter `https://restopulse.restopulse-cloud.workers.dev/login` and click **Start**.
-3. Click **Package For Stores** → under **Android**, click **Generate Package**.
-4. **IMPORTANT — Choose the right tab for `.apk`:**
-   - The **`Google Play`** tab generates a bundle for Google Play Store (`app-release-bundle.aab` + `app-release-signed.apk`).
-   - Switch to the **`Other Android`** tab if you want a direct **`.apk`** specifically for WhatsApp/sideloading without Play Store!
-5. Click **Download Package**. Chrome saves a `.zip` file to your `Downloads` folder (click the download arrow `↓` in the top-right of Chrome → **Show in folder**).
-6. Right-click the `.zip` → **Extract All...**. Inside the extracted folder, locate the `.apk` file (e.g., `app-release-signed.apk` or inside `apk/`), which you can send via WhatsApp to any shop owner's Android phone/tablet.
+3. Click **Package For Stores** → under **Android (Google Play)**, click **Generate Package**.
+4. Scroll down inside the **Google Play Store Package Options** popup: select **Signing key: `New`** (keep country code `IN` or `US`), then click **Download Package**.
+5. Chrome downloads a `.zip` file to your **Downloads** folder. Right-click it → **Extract All...**.
+6. **CRITICAL — Signing Key Backup:** Keep **`signing-key-info.txt`** and the **`.keystore`** file inside a safe backup folder on your PC/Google Drive if you ever publish updates to Google Play later.
+7. **CRITICAL — How to Install `.apk`:** Never double-click an `.apk` file on Windows (Windows only opens Android `.apk` files in code editors). Send the signed **`.apk`** to the shop owner's Android phone/tablet via WhatsApp and tap it on the phone to install (`-unsigned.apk` will fail on Android — always send the signed `.apk`).
 
-### Step-by-Step: Generate Windows PC Installer
-1. On PWABuilder → **Package For Stores** → under **Microsoft Store (Windows)** click **Generate Package**.
-2. Click **Download Package** → extract the `.zip` → run the `.msix` or PowerShell installer on the billing counter PC.
+### Step-by-Step: Install on Windows PC from `RestoPulse.zip`
+1. On PWABuilder → **Package For Stores** → under **Microsoft Store (Windows)** click **Generate Package** and download **`RestoPulse.zip`**.
+2. Open **`Downloads\RestoPulse.zip`** and click **Extract all** at the top of File Explorer (never run files directly inside the unextracted zip!).
+3. Open the extracted **`RestoPulse`** folder — right-click **`install.ps1`** → click **Run with PowerShell** (follow any Windows prompt/certificate install to sideload **`RestoPulse.sideload.msix`**).
+4. **Fastest Alternative on Any Shop's Windows PC (No Zip Needed):** Open `https://restopulse.restopulse-cloud.workers.dev/login` in Chrome or Microsoft Edge → click the **Install RestoPulse (`+`)** button in the right side of the address bar → creates an instant desktop icon & standalone app window in 2 seconds with zero sideload certificates needed!
 
-### Direct Browser Install (No `.zip` Needed)
-- **Laptop/PC Chrome:** Visit `/login` and click the **Install RestoPulse** icon in the right side of the Chrome address bar.
-- **Android Mobile Chrome:** Visit `/login`, refresh once so `sw.js` activates, tap `⋮` (top-right menu) → **Install app** (or **Add to Home screen**).
+### Direct Mobile Browser Install
+- **Android Mobile Chrome:** Visit `https://restopulse.restopulse-cloud.workers.dev/login`, refresh once so `sw.js` activates, tap `⋮` (top-right menu) → **Install app** (or **Add to Home screen**).
 
 ---
 
